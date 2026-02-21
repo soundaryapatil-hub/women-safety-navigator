@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Women Safety Navigator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+/* --- Global Reset --- */
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+
+/* --- Body / background --- */
+body {
+    background: linear-gradient(135deg, #ff6a00, #ff3c38, #8e2de2);
+    background-size: 400% 400%;
+    animation: gradientBG 15s ease infinite;
+    color: white;
+    overflow-x: hidden;
+}
+@keyframes gradientBG {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+/* --- Hero Section --- */
+.hero {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 20px;
+}
+.hero h1 { font-size: 60px; margin-bottom: 20px; }
+.hero p { font-size: 24px; margin-bottom: 40px; opacity: 0.9; }
+.hero .btn {
+    padding: 18px 45px;
+    font-size: 22px;
+    border: none;
+    border-radius: 40px;
+    background: rgba(255,255,255,0.2);
+    color: white;
+    cursor: pointer;
+    transition: 0.3s ease;
+}
+.hero .btn:hover { background: rgba(255,255,255,0.35); transform: scale(1.05); }
+
+/* --- App Section --- */
+.app {
+    padding: 40px 20px;
+    background: rgba(0,0,0,0.25);
+    text-align: center;
+}
+.app h2 { margin-bottom: 12px; font-size: 2rem; }
+.app p { margin: 0 auto 18px; max-width: 900px; line-height: 1.5; opacity: 0.95; }
+
+/* Controls */
+.controls {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center;
+    margin: 12px 0 14px;
+}
+select { padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.25); color: #fff; outline: none; }
+option { color: #000; }
+button { cursor: pointer; padding: 10px 18px; border-radius: 12px; border: none; }
+
+/* Map Box */
+.box { height: 440px; border: 2px solid rgba(255,255,255,0.25); margin: 12px auto; width: 92%; max-width: 1050px; border-radius: 16px; overflow: hidden; background: rgba(0,0,0,0.25); }
+#map { height: 100%; width: 100%; }
+
+/* Result */
+#result { margin-top: 12px; font-size: 18px; }
+.safe { color: #22c55e; font-weight: bold; }
+.danger { color: #ef4444; font-weight: bold; }
+
+/* SOS Section */
+.sos-wrap { margin-top: 20px; }
+.sos-btn { background: #e53935; color: white; border: none; border-radius: 10px; padding: 10px 18px; font-weight: bold; }
+.sos-btn:hover { opacity: 0.95; }
+.mini-btn { padding: 8px 12px; margin: 0 4px; }
+.sos-panel { margin: 10px auto 0; width: 90%; max-width: 950px; border: 1px solid #ddd; border-radius: 10px; padding: 10px; text-align: left; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.row > div { flex: 1; min-width: 220px; }
+input[type="text"], input[type="tel"] { width: 100%; padding: 8px; margin-top: 6px; box-sizing: border-box; }
+.hint { font-size: 12px; color: #666; margin-top: 6px; }
+.linkbox { margin-top: 8px; font-weight: bold; }
+.linkbox a { word-break: break-all; }
+
+@media (max-width:768px) { .hero h1{ font-size: 40px; } .hero p{ font-size: 18px; } .box{ height:380px; } }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<section class="hero">
+    <h1>Women Safety Navigator</h1>
+    <p>Navigate Smart, Travel Safe</p>
+    <button class="btn" onclick="scrollToApp()">Open Map</button>
+</section>
+
+<!-- SAFETY APP -->
+<section class="app" id="app">
+    <h2>Safety Route Analysis</h2>
+    <p>Select source & destination, choose Day/Night and travel mode to check risk score.</p>
+
+    <div class="controls">
+        <select id="source"></select>
+        <select id="destination"></select>
+        <select id="time">
+            <option value="0">Day</option>
+            <option value="1">Night</option>
+        </select>
+        <select id="mode">
+            <option value="driving">Car</option>
+            <option value="cycling">Bike</option>
+            <option value="foot">Walk</option>
+        </select>
+        <button id="btn">Check Safety</button>
+    </div>
+
+    <div class="box"><div id="map"></div></div>
+    <h3 id="result"></h3>
+
+    <!-- SOS SYSTEM -->
+    <div class="sos-wrap">
+        <button class="sos-btn" id="sosBtn">SOS</button>
+        <button class="mini-btn" id="shareBtn">Share Location</button>
+    </div>
+
+    <div class="sos-panel">
+        <div class="row">
+            <div>
+                <label><b>Emergency Contact</b></label>
+                <input id="emPhone" type="tel" placeholder="Example: 9876543210" />
+                <div class="hint">Add country code if needed (e.g. +91)</div>
+            </div>
+            <div>
+                <label><b>Message</b></label>
+                <input id="emMsg" type="text" placeholder="I need help. My location is: ..." />
+                <div class="hint">We will auto-add Google Maps link when SOS is pressed.</div>
+            </div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+            <div>
+                <button class="mini-btn" id="call112">Call 112</button>
+                <button class="mini-btn" id="call100">Call 100</button>
+                <button class="mini-btn" id="call1091">Call 1091</button>
+            </div>
+        </div>
+        <div class="linkbox" id="sosLinks"></div>
+    </div>
+</section>
+
+<script>
+// ---------------------------
+// Scroll from Hero to App
+// ---------------------------
+function scrollToApp(){
+    document.getElementById("app").scrollIntoView({behavior:"smooth"});
+    setTimeout(()=>{ if(window._mapInstance) window._mapInstance.invalidateSize(); }, 500);
+}
+
+// ---------------------------
+// Locations Data
+// ---------------------------
+var areas = {
+    "Rani Chennamma Nagar": { crime:14, crowd:27, lat:15.8276, lng:74.4899 },
+    "Tilakwadi": { crime:16, crowd:25, lat:15.8377, lng:74.5009 },
+    "Shahapur": { crime:29, crowd:25, lat:15.8430, lng:74.5176 },
+    "Angol": { crime:15, crowd:17, lat:15.8236, lng:74.5038 },
+    "KLE Hospital": { crime:3, crowd:58, lat:15.88685, lng:74.51958 },
+    "Gokul Road": { crime:10, crowd:35, lat:15.8435, lng:74.5120 },
+    "Tilakwadi Market": { crime:12, crowd:30, lat:15.8385, lng:74.5025 },
+    "Belagavi Fort": { crime:20, crowd:15, lat:15.8472, lng:74.4983 }
+};
+
+// ---------------------------
+// Risk Calculation
+// ---------------------------
+function calculateRisk(c1, cr1, c2, cr2, t){
+    var avgCrime=(c1+c2)/2;
+    var avgCrowd=(cr1+cr2)/2;
+    var risk=(avgCrime*0.6)+(t*4)-(avgCrowd*0.3);
+    return Math.round(risk*100)/100;
+}
+
+// ---------------------------
+// Populate Dropdowns
+// ---------------------------
+var sourceSel=document.getElementById("source");
+var destSel=document.getElementById("destination");
+Object.keys(areas).forEach(name=>{
+    var o1=document.createElement("option"); o1.text=name; sourceSel.add(o1);
+    var o2=document.createElement("option"); o2.text=name; destSel.add(o2);
+});
+sourceSel.value="Angol";
+destSel.value="Tilakwadi";
+
+// ---------------------------
+// Leaflet Map
+// ---------------------------
+var map=L.map("map").setView([15.8526, 74.5057],13);
+window._mapInstance=map;
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19, attribution:"&copy; OpenStreetMap"}).addTo(map);
+
+var sourceMarker=null, destMarker=null, routeLine=null;
+
+function clearOldRoute(){ if(sourceMarker) map.removeLayer(sourceMarker); if(destMarker) map.removeLayer(destMarker); if(routeLine) map.removeLayer(routeLine); sourceMarker=destMarker=routeLine=null; }
+
+function drawStraightLine(s,d,color){
+    routeLine=L.polyline([[s.lat,s.lng],[d.lat,d.lng]],{color:color, weight:7, opacity:0.9}).addTo(map);
+    map.fitBounds(routeLine.getBounds(),{padding:[30,30]});
+}
+
+function drawRoute(src,dst,color,mode){
+    var s=areas[src], d=areas[dst];
+    clearOldRoute();
+    sourceMarker=L.marker([s.lat,s.lng]).addTo(map);
+    destMarker=L.marker([d.lat,d.lng]).addTo(map);
+
+    if(src===dst){ routeLine=L.circle([s.lat,s.lng],{radius:250,color:color,weight:7}).addTo(map); map.setView([s.lat,s.lng],14); return; }
+
+    var url="https://router.project-osrm.org/route/v1/"+mode+"/"+s.lng+","+s.lat+";"+d.lng+","+d.lat+"?overview=full&geometries=geojson&alternatives=false";
+
+    fetch(url).then(r=>r.json()).then(data=>{
+        if(!data.routes || !data.routes.length) throw "No route";
+        var r0=data.routes[0]; var distance=r0.distance; var duration=r0.duration;
+        var latLngs=r0.geometry.coordinates.map(c=>[c[1],c[0]]);
+        routeLine=L.polyline(latLngs,{color:color, weight:7, opacity:0.9}).addTo(map);
+        map.fitBounds(routeLine.getBounds(),{padding:[30,30]});
+    }).catch(e=>{ drawStraightLine(s,d,color); });
+}
+
+// ---------------------------
+// Check Route
+// ---------------------------
+function checkRoute(){
+    var src=sourceSel.value, dst=destSel.value, time=parseInt(document.getElementById("time").value), mode=document.getElementById("mode").value;
+    var s=areas[src], d=areas[dst];
+    var score=calculateRisk(s.crime,s.crowd,d.crime,d.crowd,time);
+    var color=score>7?"red":"green";
+    drawRoute(src,dst,color,mode);
+    var result=document.getElementById("result");
+    result.innerHTML=(score>7?"⚠ High Risk Route | Score: ":"✅ Safer Route | Score: ")+score;
+    result.className=score>7?"danger":"safe";
+}
+
+document.getElementById("btn").onclick=checkRoute;
+checkRoute();
+
+// ---------------------------
+// SOS System
+// ---------------------------
+function getCurrentLocation(){ return new Promise((res,rej)=>{ if(!navigator.geolocation) return rej("Geolocation not supported"); navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),e=>rej(e.message||"Denied"),{enableHighAccuracy:true,timeout:8000,maximumAge:0}); }); }
+function makeMapsLink(lat,lng){ return "https://www.google.com/maps?q="+encodeURIComponent(lat+","+lng); }
+function sanitizePhone(p){ return (p||"").trim().replace(/[^\d+]/g,""); }
+function openDial(num){ window.location.href="tel:"+num; }
+function openSMS(phone,msg){ window.location.href="sms:"+phone+"?body="+encodeURIComponent(msg); }
+
+function showLinks(html){ document.getElementById("sosLinks").innerHTML=html; }
+document.getElementById("call112").onclick=()=>openDial("112");
+document.getElementById("call100").onclick=()=>openDial("100");
+document.getElementById("call1091").onclick=()=>openDial("1091");
+
+document.getElementById("shareBtn").onclick=()=>{
+    showLinks("<b>Getting your location...</b>");
+    getCurrentLocation().then(loc=>{
+        var maps=makeMapsLink(loc.lat,loc.lng);
+        var msg="My live location: "+maps+" (Accuracy ~"+Math.round(loc.acc)+"m)";
+        showLinks('Location ready: <a target="_blank" href="'+maps+'">Open in Maps</a><br>Share on WhatsApp: <a target="_blank" href="https://wa.me/?text='+encodeURIComponent(msg)+'">Click here</a>');
+    }).catch(e=>{ showLinks("Could not get location: "+e); });
+};
+
+document.getElementById("sosBtn").onclick=()=>{
+    var phone=sanitizePhone(document.getElementById("emPhone").value);
+    var baseMsg=(document.getElementById("emMsg").value||"I need help!").trim();
+    if(!phone){ alert("Enter Emergency Contact first."); return; }
+    showLinks("<b>SOS triggered... Getting your location...</b>");
+    getCurrentLocation().then(loc=>{
+        var maps=makeMapsLink(loc.lat,loc.lng);
+        var fullMsg=baseMsg+" My location: "+maps+" (Accuracy ~"+Math.round(loc.acc)+"m)";
+        showLinks('SOS Ready<br>Maps: <a target="_blank" href="'+maps+'">'+maps+'</a><br>Send SMS: <a href="sms:'+phone+'?body='+encodeURIComponent(fullMsg)+'">Send now</a><br>WhatsApp Share: <a target="_blank" href="https://wa.me/?text='+encodeURIComponent(fullMsg)+'">Share now</a><br>Call Contact: <a href="tel:'+phone+'">Call '+phone+'</a>');
+    }).catch(e=>{ showLinks("SOS failed: "+e); });
+};
+</script>
+
+</body>
+</html>
